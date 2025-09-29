@@ -1,0 +1,12 @@
+{
+  "name": "elysian-seed-script",
+  "version": "1.0.0",
+  "description": "Script to seed Firestore database with sample car data",
+  "main": "seed-firestore.js",
+  "scripts": {
+    "seed": "node seed-firestore.js"
+  },
+  "dependencies": {
+    "firebase": "^10.7.1"
+  }
+}
