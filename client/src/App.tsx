@@ -16,6 +16,7 @@ import SignIn from './pages/SignIn';
 import SignUp from './pages/SignUp';
 import Profile from './pages/Profile';
 import Admin from './pages/Admin';
+import VendorSignIn from './pages/VendorSignIn';
 import { AuthProvider } from './contexts/AuthContext';
 
 function App() {
@@ -37,6 +38,7 @@ function App() {
               <Route path="/signup" element={<SignUp />} />
               <Route path="/profile" element={<Profile />} />
               <Route path="/admin" element={<Admin />} />
+              <Route path="/vendor-signin" element={<VendorSignIn />} />
             </Routes>
             <Footer />
           </div>
