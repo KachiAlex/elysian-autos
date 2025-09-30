@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { Link } from 'react-router-dom';
-import { addDoc, collection, doc, getDocs, orderBy, query, serverTimestamp, updateDoc } from 'firebase/firestore';
-import { firebaseDb } from '../lib/firebase';
+import { addDoc, collection, deleteDoc, doc, getDocs, orderBy, query, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { firebaseAuth, firebaseDb } from '../lib/firebase';
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { firebaseStorage } from '../lib/firebase';
 
@@ -166,6 +166,7 @@ const Admin: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [files, setFiles] = useState<FileList | null>(null);
+  const [authorized, setAuthorized] = useState(false);
   const [form, setForm] = useState({
     make: '',
     model: '',
@@ -182,6 +183,15 @@ const Admin: React.FC = () => {
     if (!car.images || car.images.length === 0) return undefined;
     return (car.images.find((i) => i.isPrimary)?.url || car.images[0]?.url) as string | undefined;
   };
+
+  useEffect(() => {
+    const unsub = firebaseAuth.onAuthStateChanged((u) => {
+      const vendorEmail = process.env.REACT_APP_VENDOR_EMAIL || '';
+      const bypass = localStorage.getItem('vendorBypass') === '1';
+      setAuthorized(Boolean(bypass || (u && vendorEmail && u.email === vendorEmail)));
+    });
+    return () => unsub();
+  }, []);
 
   useEffect(() => {
     const load = async () => {
@@ -243,6 +253,12 @@ const Admin: React.FC = () => {
   const onChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     setForm((f) => ({ ...f, [name]: value }));
+  };
+
+  const removeCar = async (car: AdminCar) => {
+    if (!window.confirm(`Delete ${car.year} ${car.make} ${car.model}?`)) return;
+    await deleteDoc(doc(firebaseDb, 'cars', car._id));
+    setCars((list) => list.filter((c) => c._id !== car._id));
   };
 
   const uploadImages = async (): Promise<Array<{ url: string; isPrimary: boolean }>> => {
@@ -327,6 +343,19 @@ const Admin: React.FC = () => {
           </Actions>
         </Header>
 
+        {!authorized && (
+          <div style={{ background: '#fff3cd', border: '1px solid #ffeeba', padding: 16, borderRadius: 12, marginBottom: 24 }}>
+            <div style={{ fontWeight: 600, marginBottom: 8 }}>Restricted</div>
+            <div style={{ marginBottom: 12 }}>This page is vendor-only. Sign in with the vendor email to continue.</div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <SecondaryButton type="button" onClick={() => { localStorage.setItem('vendorBypass', '1'); setAuthorized(true); }}>
+                Dev Bypass (local)
+              </SecondaryButton>
+            </div>
+          </div>
+        )}
+
+        {authorized && (
         <Form onSubmit={handleSubmit}>
           <Field>
             <Label>Make</Label>
@@ -375,6 +404,7 @@ const Admin: React.FC = () => {
             <PrimaryButton type="submit" disabled={saving}>{editingId ? 'Update Vehicle' : 'Add Vehicle'}</PrimaryButton>
           </ActionsRow>
         </Form>
+        )}
 
         <Grid>
           {(loading ? Array.from({ length: 6 }).map((_, i) => (
@@ -397,9 +427,12 @@ const Admin: React.FC = () => {
                 <Meta>
                   ${car.price.toLocaleString()} • {car.bodyType} • {car.mileage.toLocaleString()} km • {car.availability}
                 </Meta>
-                <div style={{ marginTop: '12px', display: 'flex', gap: '8px' }}>
-                  <SecondaryButton type="button" onClick={() => startEdit(car)}>Edit</SecondaryButton>
-                </div>
+                {authorized && (
+                  <div style={{ marginTop: '12px', display: 'flex', gap: '8px' }}>
+                    <SecondaryButton type="button" onClick={() => startEdit(car)}>Edit</SecondaryButton>
+                    <SecondaryButton type="button" onClick={() => removeCar(car)}>Delete</SecondaryButton>
+                  </div>
+                )}
               </CardBody>
             </Card>
           )))}
