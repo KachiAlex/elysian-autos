@@ -181,6 +181,16 @@ const CarImage = styled.div`
   color: ${({ theme }) => theme.colors.white};
   font-size: ${({ theme }) => theme.fontSizes['2xl']};
   font-weight: ${({ theme }) => theme.fontWeights.bold};
+  position: relative;
+  overflow: hidden;
+`;
+
+const CarImageImg = styled.img`
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 `;
 
 const CarContent = styled.div`
@@ -426,7 +436,15 @@ const Home: React.FC = () => {
                   transition={{ duration: 0.6, delay: index * 0.1 }}
                 >
                   <CarImage>
-                    {car.make.charAt(0)}
+                    {Array.isArray(car.images) && car.images.length > 0 ? (
+                      <CarImageImg
+                        src={(car.images.find((img: any) => img.isPrimary)?.url || car.images[0]?.url) as string}
+                        alt={`${car.year} ${car.make} ${car.model}`}
+                        loading="lazy"
+                      />
+                    ) : (
+                      car.make.charAt(0)
+                    )}
                   </CarImage>
                   <CarContent>
                     <CarTitle>{car.year} {car.make} {car.model}</CarTitle>

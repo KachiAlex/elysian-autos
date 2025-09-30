@@ -8,12 +8,25 @@
     "client": "cd client && npm start",
     "server": "cd server && npm run dev",
     "build": "cd client && npm run build",
-    "install-all": "npm install && cd client && npm install && cd ../server && npm install"
+    "install-all": "npm install && cd client && npm install && cd ../server && npm install",
+    "setup-firebase": "node setup-firebase.js",
+    "seed-database": "node seed-database.js",
+    "setup": "npm run setup-firebase && npm run seed-database"
   },
-  "keywords": ["ecommerce", "cars", "automotive", "nigeria", "canada"],
+  "keywords": [
+    "ecommerce",
+    "cars",
+    "automotive",
+    "nigeria",
+    "canada"
+  ],
   "author": "Elysian Brand Autos",
   "license": "MIT",
   "devDependencies": {
     "concurrently": "^8.2.2"
+  },
+  "dependencies": {
+    "dotenv": "^17.2.3",
+    "firebase": "^12.3.0"
   }
 }
