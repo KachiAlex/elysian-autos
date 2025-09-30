@@ -3,7 +3,7 @@ import styled from 'styled-components';
 import { Link } from 'react-router-dom';
 import { addDoc, collection, deleteDoc, doc, getDocs, orderBy, query, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { firebaseAuth, firebaseDb } from '../lib/firebase';
-import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
+import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { firebaseStorage } from '../lib/firebase';
 
 const PageContainer = styled.div`
@@ -167,6 +167,7 @@ const Admin: React.FC = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [files, setFiles] = useState<FileList | null>(null);
   const [authorized, setAuthorized] = useState(false);
+  const [currentImages, setCurrentImages] = useState<Array<{ url: string; isPrimary: boolean }>>([]);
   const [form, setForm] = useState({
     make: '',
     model: '',
@@ -279,7 +280,19 @@ const Admin: React.FC = () => {
     e.preventDefault();
     setSaving(true);
     try {
-      const images = await uploadImages();
+      const newlyUploaded = await uploadImages();
+      let images: Array<{ url: string; isPrimary: boolean }> = [];
+      if (editingId) {
+        // Merge existing edited list with new uploads (append new uploads at end)
+        const base = currentImages.length > 0 ? currentImages : [];
+        images = [...base, ...newlyUploaded];
+        // Ensure exactly one primary
+        if (!images.some((i) => i.isPrimary) && images.length > 0) {
+          images = images.map((i, idx) => ({ ...i, isPrimary: idx === 0 }));
+        }
+      } else {
+        images = newlyUploaded;
+      }
       const payload: any = {
         make: form.make,
         model: form.model,
@@ -310,6 +323,7 @@ const Admin: React.FC = () => {
       setForm({ make: '', model: '', year: '', price: '', mileage: '', bodyType: 'Sedan', availability: 'Available', condition: 'Excellent', description: '' });
       setFiles(null);
       setEditingId(null);
+      setCurrentImages([]);
     } finally {
       setSaving(false);
     }
@@ -329,6 +343,33 @@ const Admin: React.FC = () => {
       description: ''
     });
     setFiles(null);
+    setCurrentImages([...(car.images || [])]);
+  };
+
+  const setPrimaryImage = (index: number) => {
+    setCurrentImages((imgs) => imgs.map((img, i) => ({ ...img, isPrimary: i === index })));
+  };
+
+  const moveImage = (index: number, direction: -1 | 1) => {
+    setCurrentImages((imgs) => {
+      const newImgs = [...imgs];
+      const target = index + direction;
+      if (target < 0 || target >= newImgs.length) return imgs;
+      const tmp = newImgs[index];
+      newImgs[index] = newImgs[target];
+      newImgs[target] = tmp;
+      return newImgs;
+    });
+  };
+
+  const deleteImageAt = async (index: number) => {
+    const img = currentImages[index];
+    try {
+      await deleteObject(ref(firebaseStorage, img.url));
+    } catch {
+      // Ignore non-storage URLs or permission issues
+    }
+    setCurrentImages((imgs) => imgs.filter((_, i) => i !== index));
   };
 
   return (
@@ -398,6 +439,21 @@ const Admin: React.FC = () => {
           <Field style={{ gridColumn: '1 / -1' }}>
             <Label>Images</Label>
             <Input type="file" accept="image/*" multiple onChange={(e) => setFiles(e.target.files)} />
+            {editingId && currentImages.length > 0 && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12, marginTop: 12 }}>
+                {currentImages.map((img, idx) => (
+                  <div key={idx} style={{ border: '1px solid #e5e7eb', borderRadius: 8, overflow: 'hidden' }}>
+                    <img src={img.url} alt={`image-${idx}`} style={{ width: '100%', height: 120, objectFit: 'cover' }} />
+                    <div style={{ display: 'flex', gap: 6, padding: 8, justifyContent: 'space-between' }}>
+                      <SecondaryButton type="button" onClick={() => moveImage(idx, -1)}>◀</SecondaryButton>
+                      <SecondaryButton type="button" onClick={() => moveImage(idx, 1)}>▶</SecondaryButton>
+                      <SecondaryButton type="button" onClick={() => setPrimaryImage(idx)} style={{ background: img.isPrimary ? '#eef2ff' : undefined }}>Primary</SecondaryButton>
+                      <SecondaryButton type="button" onClick={() => deleteImageAt(idx)}>Delete</SecondaryButton>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </Field>
           <ActionsRow>
             {editingId && <SecondaryButton type="button" onClick={() => { setEditingId(null); setForm({ make: '', model: '', year: '', price: '', mileage: '', bodyType: 'Sedan', availability: 'Available', condition: 'Excellent', description: '' }); setFiles(null); }}>Cancel</SecondaryButton>}
